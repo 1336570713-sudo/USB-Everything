@@ -1,0 +1,69 @@
+name: Build and release client
+
+# Builds USB-Everything.exe (native C# launcher with embedded PowerShell core
+# and search icon) and publishes it as a GitHub Release asset.
+# Triggered automatically on push to main, or manually via Actions -> Run workflow.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'USB-Everything.ps1'
+      - 'Launcher.cs'
+      - 'build_icon.ps1'
+      - '.github/workflows/release.yml'
+      - 'RELEASE_NOTES.md'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Generate search icon
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build_icon.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'build_icon.ps1 failed' }
+
+      - name: Compile native launcher
+        shell: pwsh
+        run: |
+          $csc = @(
+            'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe',
+            'C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe'
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $csc) { throw 'csc.exe not found on this runner' }
+          & $csc /nologo /target:winexe /optimize+ /out:USB-Everything.exe `
+            /r:System.Windows.Forms.dll `
+            /win32icon:assets\app.ico `
+            /resource:USB-Everything.ps1,USB-Everything.ps1 `
+            Launcher.cs
+          if ($LASTEXITCODE -ne 0) { throw "csc.exe failed with exit code $LASTEXITCODE" }
+          if (-not (Test-Path USB-Everything.exe)) { throw 'USB-Everything.exe was not produced' }
+          $size = (Get-Item USB-Everything.exe).Length
+          Write-Output "Built USB-Everything.exe ($size bytes)"
+          Write-Output "SHA256: $((Get-FileHash USB-Everything.exe -Algorithm SHA256).Hash)"
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || 'v1.0.0' }}
+          name: USB Everything v1.0.0
+          body_path: RELEASE_NOTES.md
+          files: |
+            USB-Everything.exe
+            assets/app.ico
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
