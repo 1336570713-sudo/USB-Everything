@@ -1,0 +1,17 @@
+# 运行时索引与偏好设置（按 U 盘生成，勿提交）
+.usb-everything/
+index-*.tsv
+config.ini
+
+# 构建产物（由 build_icon.ps1 / build_exe.cmd / GitHub Actions 生成）
+USB-Everything.exe
+assets/app.ico
+assets/app.png
+
+# 临时文件与分发压缩包
+_test_*
+*.zip
+*.png
+*.log
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,52 @@
+USB Everything - 跨电脑修改指南
+================================
+
+【一句话】
+把「USB-Everything」整个文件夹复制到任何一台 Windows 10/11 电脑的任意位置，
+不用安装任何软件，直接改文件、直接运行、直接重新编译。
+
+【为什么可以随便复制】
+- 全部脚本使用相对路径（%~dp0 / $MyInvocation.MyCommand.Path），没有写死盘符、用户名或安装目录。
+- 运行只依赖 Windows 自带的 PowerShell 5.1 + .NET Framework 4.x；编译只依赖系统自带 csc.exe。
+- 不需要 Python、Node、.NET SDK、Visual Studio、管理员权限。
+- 配置与索引缓存保存在本文件夹下的隐藏目录 .usb-everything\，不写注册表、不写 %APPDATA%。
+  复制到别的电脑前可把这个隐藏目录删掉，让它重新建索引。
+
+【怎么运行】
+1. 源码模式：双击「启动搜索.cmd」→ 直接改完 ps1 立刻生效。
+2. 单文件客户端：双击「build_exe.cmd」→ 生成「USB-Everything.exe」
+   （内嵌 ps1 和检索图标，单独复制这一个 exe 到 U 盘就能用）。
+
+【想改功能，改哪个文件】
+- 搜索语法、过滤逻辑、排序、界面布局、快捷键、托盘菜单
+  → USB-Everything.ps1（核心全部在这一个文件里，按分区注释查找）
+    分区顺序：工具函数 → 索引构建 → 搜索解析与过滤 → 界面构建 → 事件 → 启动
+- 程序图标（放大镜 + U 盘）
+  → 先看 assets/icon.svg 了解设计；改 build_icon.ps1 里的颜色/坐标/形状，
+    再双击 build_icon.ps1 重新生成 assets/app.ico 与 assets/app.png
+- 原生启动器（exe 版本、图标注入、临时解压行为）
+  → Launcher.cs，改完双击 build_exe.cmd 重新编译
+- 双击入口 / 启动参数
+  → 启动搜索.cmd、build_exe.cmd
+- 给最终 U 盘用户看的说明
+  → 使用说明.txt、README.md
+- 发 GitHub Release
+  → publish_to_github.cmd 顶部两行改 OWNER / REPO（也可传参：
+    publish_to_github.cmd 仓库名 GitHub用户名）
+  → .github/workflows/release.yml 里改 release tag 与附件列表
+
+【重要注意事项】
+1. USB-Everything.ps1 必须保存为「UTF-8 带 BOM」。
+   Windows PowerShell 5.1 会把无 BOM 的 UTF-8 当成系统 ANSI 编码，
+   中文会乱码。用记事本另存为 UTF-8 时请注意，或用 VS Code 选择 "UTF-8 with BOM"。
+   （Launcher.cs 编译时会自动补 BOM，但源码模式不会。）
+2. 改完 ps1 建议先做语法检查：
+   powershell -NoProfile -Command "$t=$null;$e=$null;[void][System.Management.Automation.Language.Parser]::ParseFile('.\USB-Everything.ps1',[ref]$t,[ref]$e);$e"
+   没有输出即语法正确。
+3. 盘符逻辑：程序放在 U 盘上会自动锁定自身所在盘符；放在电脑硬盘上时
+   会优先选中已插入的可移动盘，也可在顶部下拉框手动切换任意磁盘。
+4. 若杀毒软件拦截 .cmd，可右键 USB-Everything.ps1 → 使用 PowerShell 运行。
+
+【重新编译后】
+把生成的 USB-Everything.exe 复制到 U 盘根目录双击即可，
+它会自动把索引和配置写在 exe 所在目录，换电脑盘符变了也不用配置。
